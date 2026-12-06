@@ -82,6 +82,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val bars = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        // switching that is on but was stopped by the phone starts again when the app is opened
+        if (Watch.enabled(this)) runCatching { Watch.start(this) }
         setContent { MaterialTheme(colorScheme = darkColorScheme()) { Screen() } }
     }
 }
@@ -175,6 +177,14 @@ private fun Screen() {
             Text(
                 Watch.GRANT, color = Ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace, lineHeight = 17.sp,
                 modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Back).padding(12.dp),
+            )
+            Text(
+                tr(
+                    "Neki telefoni to odbiju dok se u opcijama za programere ne uključi: „Disable permission monitoring“ na OPPO, OnePlus i realme (novije verzije je zovu „Disable system optimization“, a skrivena je dok opcije za programere nisu potpuno otključane), „USB debugging (Security settings)“ na Xiaomi.",
+                    "有些手机会拒绝，直到在开发者选项中打开：OPPO、一加、realme 的“禁止权限监控”（较新的版本叫 Disable system optimization，开发者选项未完全解锁时不显示），小米的“USB 调试（安全设置）”。",
+                    "Some phones refuse it until a developer option is on: “Disable permission monitoring” on OPPO, OnePlus and realme (newer versions call it “Disable system optimization”, and it is hidden until developer options are fully unlocked), “USB debugging (Security settings)” on Xiaomi.",
+                ),
+                color = Dim, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 10.dp),
             )
             Button(if (copied) tr("Kopirano", "已复制", "Copied") else tr("Kopiraj", "复制", "Copy"), Ink, Modifier.padding(top = 10.dp)) {
                 ctx.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("adb", Watch.GRANT))

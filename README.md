@@ -53,8 +53,13 @@ The screen shows what is seen right now (the local port, the VPN, the system pro
    adb shell pm grant app.proxyswitch android.permission.WRITE_SECURE_SETTINGS
    ```
 
-   Some phones refuse this until a developer option is switched on: *Disable permission monitoring* on OPPO, OnePlus
-   and realme, *USB debugging (Security settings)* on Xiaomi.
+   Some phones refuse this (`Neither user 2000 nor current process has android.permission.GRANT_RUNTIME_PERMISSIONS`)
+   until a developer option is switched on:
+
+   - OPPO, OnePlus, realme (ColorOS, OxygenOS, realme UI): *Disable permission monitoring*. Newer versions call it
+     *Disable system optimization*, and it stays hidden until developer options are fully unlocked.
+   - Xiaomi, Redmi, POCO: *USB debugging (Security settings)*.
+   - vivo, iQOO: *USB security operation*.
 3. In your proxy client, turn off its VPN mode, so it only listens on its local port, and start it.
 4. Turn on the other VPN.
 5. Open Proxy Switch, check that the port is the one your proxy client uses, and turn on **Switch automatically**.
