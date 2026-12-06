@@ -40,6 +40,10 @@ The screen shows what is seen right now (the local port, the VPN, the system pro
 - Only apps that respect the system proxy follow it (browsers, and most apps that use the platform's HTTP stack).
   Apps with their own network code, such as some messengers and games, go direct. Some of them have a proxy setting
   of their own that can be pointed at `127.0.0.1` and the same port.
+- It cannot make an exception for one app. The system proxy is one setting for the whole phone, and a proxy client
+  that does not hold the VPN cannot tell which app a connection comes from. What should go direct is chosen by where
+  it goes, with rules in the proxy client itself: in a Clash profile, for example, `DOMAIN-SUFFIX,example.cn,DIRECT`
+  placed above the rule that sends everything else to the proxy.
 - It needs no root.
 - It collects nothing and has no account, analytics or ads. The only request it ever makes is the one behind the
   **Check** button, to `https://www.gstatic.com/generate_204`.
