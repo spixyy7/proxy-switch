@@ -69,6 +69,14 @@ class WatchService : Service() {
         return START_STICKY
     }
 
+    /** The app was swiped away, and some phones stop it right after that without telling it. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        runBlocking { withTimeoutOrNull(1500) { Watch.fallBack(this@WatchService) } }
+        // still here: the next look puts the relay back in front
+        nudge.trySend(Unit)
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         runCatching { getSystemService(ConnectivityManager::class.java).unregisterNetworkCallback(vpns) }
         scope.cancel()

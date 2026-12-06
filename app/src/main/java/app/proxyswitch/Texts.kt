@@ -23,10 +23,16 @@ object Texts {
 
     fun detail(state: State): String {
         val seen = state.seen ?: return ""
-        val at = Rule.ours(state.port)
+        val at = seen.proxy
+        val relayed = state.front?.let { it.listens && seen.proxy == Rule.ours(it.port) } == true
         return when (state.kind) {
             Kind.UNKNOWN -> ""
-            Kind.THROUGH -> if (seen.vpn != null) tr("Sistemski proxy je $at. VPN (${seen.vpn}) nosi samo svoju mrežu.", "系统代理为 $at。VPN（${seen.vpn}）只承载自己的网络。", "The system proxy is $at. The VPN (${seen.vpn}) carries only its own network.")
+            Kind.THROUGH -> if (relayed) tr(
+                "Sistemski proxy je $at, ovde u aplikaciji: kineski sajtovi odavde idu direktno, sve ostalo lokalnom proxy-ju na portu ${state.port}.",
+                "系统代理为 $at，即本应用：中国网站从这里直连，其余交给端口 ${state.port} 上的本机代理。",
+                "The system proxy is $at, here in the app: Chinese sites go direct from here, everything else to the local proxy on port ${state.port}.",
+            )
+            else if (seen.vpn != null) tr("Sistemski proxy je $at. VPN (${seen.vpn}) nosi samo svoju mrežu.", "系统代理为 $at。VPN（${seen.vpn}）只承载自己的网络。", "The system proxy is $at. The VPN (${seen.vpn}) carries only its own network.")
             else tr("Sistemski proxy je $at.", "系统代理为 $at。", "The system proxy is $at.")
             Kind.READY -> if (state.watching) tr("Lokalni proxy radi, postavljam sistemski proxy.", "本机代理在运行，正在设置系统代理。", "The local proxy runs; setting the system proxy.")
             else tr("Lokalni proxy radi. Uključi prebacivanje i sistemski proxy će ga pratiti.", "本机代理在运行。打开自动切换后，系统代理会跟随它。", "The local proxy runs. Turn switching on and the system proxy will follow it.")
@@ -38,8 +44,35 @@ object Texts {
         }
     }
 
+    /** What sending Chinese sites direct is doing now, for the line under its switch. */
+    fun direct(state: State): String {
+        val seen = state.seen
+        val front = state.front
+        return when {
+            !state.watching -> tr("Radi dok je uključeno „Prebacuj automatski“.", "仅在“自动切换”打开时生效。", "It works while “Switch automatically” is on.")
+            seen != null && front?.listens == true && seen.proxy == Rule.ours(front.port) -> tr(
+                "Radi. Direktno: ${state.sentDirect} · lokalnom proxy-ju: ${state.handedOn} · na listi ${state.listed} imena.",
+                "已生效。直连：${state.sentDirect} · 交给本机代理：${state.handedOn} · 名单共 ${state.listed} 个域名。",
+                "Working. Direct: ${state.sentDirect} · to the local proxy: ${state.handedOn} · ${state.listed} names on the list.",
+            )
+            seen != null && Rule.wanted(seen) && state.allowed && front?.listens != true -> tr("Nema slobodnog porta za direktne veze, pa sve ide lokalnom proxy-ju.", "没有可用于直连的端口，全部交给本机代理。", "No free port for direct connections, so everything goes to the local proxy.")
+            else -> tr("Počinje čim lokalni proxy bude sistemski proxy.", "本机代理成为系统代理后即开始。", "It starts as soon as the local proxy is the system proxy.")
+        }
+    }
+
+    /** What the phone has to allow for it, said once under the switch. */
+    fun directNeeds(): String = tr(
+        "Proxy Switch tada mora da ostane upaljen: ako ga telefon ugasi, aplikacije nemaju internet dok ga ponovo ne otvoriš. Dozvoli mu automatsko pokretanje i rad u pozadini.",
+        "此时 Proxy Switch 必须保持运行：如果手机把它关掉，在你重新打开它之前应用无法上网。请允许它自启动并在后台运行。",
+        "Proxy Switch then has to stay running: if the phone stops it, apps have no internet until you open it again. Allow it to start by itself and to run in the background.",
+    )
+
     fun event(code: String): String = when (code) {
         "set" -> tr("postavljen", "已设置", "set")
+        "set-direct" -> tr("postavljen, kineski sajtovi direktno", "已设置，中国网站直连", "set, Chinese sites direct")
+        "direct-on" -> tr("kineski sajtovi direktno: uključeno", "中国网站直连已打开", "Chinese sites direct turned on")
+        "direct-off" -> tr("kineski sajtovi direktno: isključeno", "中国网站直连已关闭", "Chinese sites direct turned off")
+        "direct-failed" -> tr("nema slobodnog porta za direktne veze", "没有可用于直连的端口", "no free port for direct connections")
         "clear-stopped" -> tr("skinut: lokalni proxy je stao", "已清除：本机代理停止", "cleared: the local proxy stopped")
         "clear-vpn" -> tr("skinut: VPN je preuzeo sav saobraćaj", "已清除：VPN 接管了全部流量", "cleared: a VPN took all traffic")
         "clear-off" -> tr("skinut: prebacivanje isključeno", "已清除：自动切换已关闭", "cleared: switching turned off")

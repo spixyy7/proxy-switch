@@ -34,19 +34,43 @@ that was on stays on after a restart.
 The screen shows what is seen right now (the local port, the VPN, the system proxy), the last changes, and a
 **Check** button that makes one request the way any proxy-respecting app would and tells you which way it went.
 
+### Chinese sites go direct
+
+A second switch, off unless you turn it on. With it, sites in China are reached straight from the phone and only the
+rest goes through the proxy. It does not depend on the proxy client, its profile or its rules, so it works the same
+with every Clash or mihomo client and with anything else that listens on a local port, and it survives a change of
+profile or subscription.
+
+While it is on, the system proxy points at Proxy Switch itself (`127.0.0.1:17890`, or another port if that one is
+taken), and Proxy Switch does one thing with each connection:
+
+| The connection | Where it goes |
+| --- | --- |
+| A tunnel (`CONNECT`, which is every HTTPS request) to a name on the list | straight to that site |
+| The same, when the site cannot be reached directly | to the local proxy, as before |
+| Everything else: other names, plain addresses, plain HTTP | to the local proxy, untouched |
+
+The list is the `cn` list of [v2fly/domain-list-community](https://github.com/v2fly/domain-list-community): about
+6,400 names with everything under them, among them `qq.com`, `wechat.com`, `bilibili.com`, `taobao.com` and every
+name that ends in `.cn`. **These names too** takes more of your own, separated by spaces.
+
+Switching it off puts the system proxy back on the local proxy and stops the relay.
+
 ## What it does not do
 
-- It is not a proxy and not a VPN. It carries no traffic.
+- It is not a VPN, and as it comes it is not a proxy either: it carries no traffic. Only with **Chinese sites go
+  direct** on do the connections of apps pass through it, and then it only hands them on or opens them; it does not
+  look inside them, and it keeps no record of them beyond two counters on the screen.
 - Only apps that respect the system proxy follow it (browsers, and most apps that use the platform's HTTP stack).
   Apps with their own network code, such as some messengers and games, go direct. Some of them have a proxy setting
   of their own that can be pointed at `127.0.0.1` and the same port.
-- It cannot make an exception for one app. The system proxy is one setting for the whole phone, and a proxy client
-  that does not hold the VPN cannot tell which app a connection comes from. What should go direct is chosen by where
-  it goes, with rules in the proxy client itself: in a Clash profile, for example, `DOMAIN-SUFFIX,example.cn,DIRECT`
-  placed above the rule that sends everything else to the proxy.
+- It cannot make an exception for one app. The system proxy is one setting for the whole phone, and neither this
+  app nor a proxy client that does not hold the VPN can tell which app a connection comes from. What goes direct is
+  chosen by where it goes: with the switch above, or with rules in the proxy client itself (in a Clash profile, for
+  example, `DOMAIN-SUFFIX,example.cn,DIRECT` placed above the rule that sends everything else to the proxy).
 - It needs no root.
-- It collects nothing and has no account, analytics or ads. The only request it ever makes is the one behind the
-  **Check** button, to `https://www.gstatic.com/generate_204`.
+- It collects nothing and has no account, analytics or ads. The only request it makes of its own is the one behind
+  the **Check** button, to `https://www.gstatic.com/generate_204`.
 
 ## Setting it up
 
@@ -72,7 +96,12 @@ If something ever goes wrong and apps have no internet, turn the switch (or the 
 is `adb shell settings put global http_proxy :0`.
 
 Some phones stop background apps aggressively. If switching stops by itself, allow the app to run in the background
-in the phone's battery settings.
+in the phone's battery settings. This matters more with **Chinese sites go direct** on: the system proxy then points
+at Proxy Switch, so if the phone stops the app, apps that respect the system proxy have no internet until it runs
+again. Android starts it again by itself within seconds; OPPO, OnePlus and realme phones do that only for apps that
+are allowed to *auto-launch* (in the app's page in the phone's settings), and without it the app stays stopped until
+you open it. When the app is swiped away it first puts the system proxy back on the local proxy itself, so that
+what is left behind still leads somewhere.
 
 ## Building
 
@@ -82,7 +111,16 @@ Needs JDK 17 and the Android SDK (platform 36).
 ./gradlew :app:assembleDebug
 ```
 
-The APK is written to `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest` runs the tests of the rule.
+The APK is written to `app/build/outputs/apk/debug/`. `./gradlew :app:testDebugUnitTest` runs the tests: of the
+rule, of the list of names and of the relay, the last between real sockets on the computer.
+
+The list of names is a file in the app, [`direct-cn.txt`](app/src/main/assets/direct-cn.txt). To write it anew from
+the source list:
+
+```
+git clone --depth 1 https://github.com/v2fly/domain-list-community
+python tools/direct-list.py domain-list-community
+```
 
 `settings.gradle.kts` and the Gradle wrapper list mirrors in China first, with the usual repositories after them;
 remove the mirror lines if you do not need them.
@@ -97,7 +135,16 @@ remove the mirror lines if you do not need them.
 - The rule itself is a few lines without any Android in them: [`Rule.kt`](app/src/main/java/app/proxyswitch/Rule.kt),
   with its tests in [`RuleTest.kt`](app/src/test/java/app/proxyswitch/RuleTest.kt).
 - A foreground service keeps watching while switching is on.
+- The relay behind **Chinese sites go direct** is [`Relay.kt`](app/src/main/java/app/proxyswitch/Relay.kt): it
+  listens on `127.0.0.1` only, reads the first line of each connection, and for `CONNECT name:port` with a name on
+  the list ([`DirectList.kt`](app/src/main/java/app/proxyswitch/DirectList.kt)) connects there itself and answers
+  `200`; every other connection is joined to the local proxy with the bytes it already sent. It starts before the
+  system proxy is pointed at it and stops only after the system proxy has been pointed away.
 
 ## License
 
 [MIT](LICENSE)
+
+The list of names in `app/src/main/assets/direct-cn.txt` is made from
+[v2fly/domain-list-community](https://github.com/v2fly/domain-list-community), which is MIT licensed as well; its
+licence is next to the list, in [`direct-cn.license.txt`](app/src/main/assets/direct-cn.license.txt).

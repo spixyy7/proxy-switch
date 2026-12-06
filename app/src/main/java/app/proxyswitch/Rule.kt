@@ -12,12 +12,24 @@ data class Seen(
     val proxy: String,
 )
 
+/** This app's own relay in front of the local proxy: the one that connects names on the direct list itself. */
+data class Front(
+    /** The port it listens on, or the one it had when it last did. */
+    val port: Int,
+    /** It listens now. */
+    val listens: Boolean,
+    /** Sending those names direct is switched on, so the system proxy belongs on it. */
+    val on: Boolean,
+)
+
 enum class Step { SET, CLEAR, KEEP }
 
 enum class Kind { UNKNOWN, THROUGH, READY, OWN_VPN, STOPPED, OTHER_PROXY, NOT_ALLOWED, STUCK }
 
 object Rule {
     const val PORT = 7890
+    /** Where the relay listens unless that port is taken. */
+    const val RELAY = 17890
     /** How Android writes "no system proxy". */
     const val NONE = ":0"
 
@@ -33,22 +45,31 @@ object Rule {
     /** The local proxy should be the system proxy exactly while it runs and no VPN carries everything itself. */
     fun wanted(seen: Seen) = seen.portAnswers && !seen.fullVpn
 
+    /** What the system proxy is set to: the relay while it is switched on and listens, the local proxy itself otherwise. */
+    fun target(port: Int, front: Front? = null) = if (front != null && front.on && front.listens) ours(front.port) else ours(port)
+
+    /** A value this app writes: the local proxy, or its own relay in front of it. */
+    fun mine(proxy: String, port: Int, front: Front? = null) = proxy == ours(port) || (front != null && proxy == ours(front.port))
+
     /**
      * The one change to make now. A proxy somebody else set is never touched: it is only set where there is none,
-     * and only cleared where it is the one this app sets.
+     * moved only between the two values this app writes, and only cleared where it is one of them.
      */
-    fun step(seen: Seen, port: Int): Step = when {
+    fun step(seen: Seen, port: Int, front: Front? = null): Step = when {
         wanted(seen) && none(seen.proxy) -> Step.SET
-        !wanted(seen) && seen.proxy == ours(port) -> Step.CLEAR
+        wanted(seen) && mine(seen.proxy, port, front) && seen.proxy != target(port, front) -> Step.SET
+        !wanted(seen) && mine(seen.proxy, port, front) -> Step.CLEAR
         else -> Step.KEEP
     }
 
-    fun kind(seen: Seen, port: Int, allowed: Boolean): Kind {
-        val mine = seen.proxy == ours(port)
+    fun kind(seen: Seen, port: Int, allowed: Boolean, front: Front? = null): Kind {
+        val mine = mine(seen.proxy, port, front)
+        // what it points at is gone: the local proxy, or the relay in front of it
+        val gone = !seen.portAnswers || (front != null && !front.listens && seen.proxy == ours(front.port))
         return when {
-            mine && wanted(seen) -> Kind.THROUGH
-            // it points at a proxy that is gone: apps that respect it have no internet until it is cleared
-            mine && !seen.portAnswers -> Kind.STUCK
+            mine && !gone && wanted(seen) -> Kind.THROUGH
+            // apps that respect it have no internet until it is cleared
+            mine && gone -> Kind.STUCK
             seen.fullVpn -> Kind.OWN_VPN
             !seen.portAnswers -> Kind.STOPPED
             !none(seen.proxy) -> Kind.OTHER_PROXY

@@ -168,6 +168,33 @@ private fun Screen() {
             }
         }
 
+        Block {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr("Kineski sajtovi idu direktno", "中国网站直连", "Chinese sites go direct"), color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        tr(
+                            "Veze ka sajtovima iz Kine (qq.com, wechat.com, sve na .cn i hiljade drugih) otvara pravo ka sajtu, a sve ostalo predaje lokalnom proxy-ju, koji god da je. Dok je uključeno, saobraćaj aplikacija prolazi kroz Proxy Switch.",
+                            "访问中国网站（qq.com、wechat.com、所有 .cn 以及数千个其他域名）时直接连接网站，其余一律交给本机代理，无论它是哪一个。开启后，应用的流量会经过 Proxy Switch。",
+                            "Opens connections to sites in China (qq.com, wechat.com, everything under .cn and thousands more) straight to the site, and hands everything else to the local proxy, whichever it is. While it is on, the apps' traffic passes through Proxy Switch.",
+                        ),
+                        color = Dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp, end = 12.dp),
+                    )
+                }
+                Switch(
+                    checked = state.direct,
+                    onCheckedChange = { on -> scope.launch { Watch.setDirect(ctx, on) } },
+                    colors = SwitchDefaults.colors(checkedThumbColor = Back, checkedTrackColor = Green, uncheckedThumbColor = Dim, uncheckedTrackColor = Line, uncheckedBorderColor = Line),
+                )
+            }
+            if (state.direct) {
+                Text(Texts.direct(state), color = if (state.front?.listens == true && state.seen?.proxy == Rule.ours(state.front!!.port)) Green else Dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 10.dp))
+                Text(Texts.directNeeds(), color = Grey, fontSize = 12.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 8.dp))
+                Hairline()
+                NamesRow(state.more) { text -> scope.launch { Watch.setMore(ctx, text) } }
+            }
+        }
+
         if (!state.allowed) Block {
             Text(tr("Jedan korak sa računara", "需要在电脑上做一步", "One step from a computer"), color = Amber, fontSize = 16.sp, fontWeight = FontWeight.Medium)
             Text(
@@ -211,7 +238,7 @@ private fun Screen() {
                 seen == null -> "…"
                 seen.proxy.isEmpty() -> tr("nema", "无", "none")
                 else -> seen.proxy
-            }, if (seen == null || seen.proxy.isEmpty()) Grey else if (state.kind == Kind.STUCK) Red else if (seen.proxy == Rule.ours(state.port)) Green else Amber)
+            }, if (seen == null || seen.proxy.isEmpty()) Grey else if (state.kind == Kind.STUCK) Red else if (Rule.mine(seen.proxy, state.port, state.front)) Green else Amber)
         }
 
         Block {
@@ -289,6 +316,35 @@ private fun Button(text: String, color: Color, modifier: Modifier = Modifier, on
         text, color = color, fontSize = 14.sp, fontWeight = FontWeight.Medium,
         modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Line).clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
     )
+}
+
+@Composable
+private fun NamesRow(more: String, onMore: (String) -> Unit) {
+    val focus = LocalFocusManager.current
+    var text by remember(more) { mutableStateOf(more) }
+    fun done() {
+        if (DirectList.entries(text).joinToString(" ") != more) onMore(text) else text = more
+    }
+    Column(Modifier.padding(top = 12.dp)) {
+        Text(tr("I ova imena", "还有这些域名", "These names too"), color = Ink, fontSize = 15.sp)
+        Text(
+            tr("Odvojena razmakom. Ime važi i za sve ispod njega: example.com je i www.example.com.", "用空格分隔。域名包含其下的全部子域名：example.com 也包括 www.example.com。", "Separated by spaces. A name counts with everything under it: example.com is also www.example.com."),
+            color = Dim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 4.dp),
+        )
+        BasicTextField(
+            value = text,
+            onValueChange = { new -> text = new.take(4000) },
+            maxLines = 5,
+            textStyle = TextStyle(color = Ink, fontSize = 14.sp, fontFamily = FontFamily.Monospace, lineHeight = 20.sp),
+            cursorBrush = SolidColor(Green),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done, autoCorrectEnabled = false),
+            keyboardActions = KeyboardActions(onDone = {
+                done()
+                focus.clearFocus()
+            }),
+            modifier = Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Back).padding(horizontal = 14.dp, vertical = 10.dp).onFocusChanged { if (!it.isFocused) done() },
+        )
+    }
 }
 
 @Composable

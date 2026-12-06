@@ -39,7 +39,7 @@
             android:foregroundServiceType="specialUse">
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the system proxy pointed at a proxy running on this phone for as long as that proxy runs, and clears it when the proxy stops" />
+                android:value="Keeps the system proxy pointed at a proxy running on this phone for as long as that proxy runs, and clears it when the proxy stops; when asked to, it also stands in front of that proxy and connects the names on a list directly" />
         </service>
 
         <service
