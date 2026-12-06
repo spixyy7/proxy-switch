@@ -3,7 +3,7 @@
 A small Android app that keeps the phone's **system proxy** pointed at a proxy running on the phone itself, for as
 long as that proxy runs, and takes it away again when the proxy stops.
 
-<img src="docs/screen.png" alt="Proxy Switch showing that apps go through the local proxy" width="300">
+<img src="docs/screen.png" alt="Proxy Switch with switching on and Chinese sites going direct" width="300">
 
 ## Why
 
